@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import FeaturedSocomFlag from "@/components/FeaturedSocomFlag";
 import PieceCard from "@/components/PieceCard";
 import { getPieces } from "@/lib/pieces";
 import { categories, categoryLabel } from "@/lib/site";
@@ -12,6 +13,7 @@ export default async function GalleryPage({ searchParams }: PageProps<"/gallery"
   const { category } = await searchParams;
   const active = typeof category === "string" ? category : undefined;
   const pieces = await getPieces({ category: active });
+  const showFeatured = !active || active === "shotgun-shell-flags";
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-16">
@@ -31,8 +33,10 @@ export default async function GalleryPage({ searchParams }: PageProps<"/gallery"
         ))}
       </div>
 
+      {showFeatured && <FeaturedSocomFlag />}
+
       {pieces.length === 0 ? (
-        <p className="mt-12 text-ink/60">No pieces here yet. Check back soon.</p>
+        !showFeatured && <p className="mt-12 text-ink/60">No pieces here yet. Check back soon.</p>
       ) : (
         <div className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
           {pieces.map((p) => (
