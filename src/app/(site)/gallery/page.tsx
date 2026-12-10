@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import FeaturedSocomFlag from "@/components/FeaturedSocomFlag";
+import FeaturedPiece, { featuredPieces } from "@/components/FeaturedPiece";
 import PieceCard from "@/components/PieceCard";
 import { getPieces } from "@/lib/pieces";
 import { categories, categoryLabel } from "@/lib/site";
@@ -33,7 +33,8 @@ export default async function GalleryPage({ searchParams }: PageProps<"/gallery"
         ))}
       </div>
 
-      {showFeatured && <FeaturedSocomFlag />}
+      {showFeatured &&
+        featuredPieces.map((f, i) => <FeaturedPiece key={f.image} piece={f} priority={i === 0} />)}
 
       {pieces.length === 0 ? (
         !showFeatured && <p className="mt-12 text-ink/60">No pieces here yet. Check back soon.</p>
