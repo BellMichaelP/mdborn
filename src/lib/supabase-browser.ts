@@ -16,6 +16,11 @@ export function publicImageUrl(path: string) {
   return `${url}/storage/v1/object/public/${BUCKET}/${path}`;
 }
 
+// Gallery entries can be videos as well as photos; tell them apart by file type.
+export function isVideo(path: string) {
+  return /\.(mp4|mov|m4v|webm)(\?|$)/i.test(path);
+}
+
 export function createBrowserSupabase() {
   return createBrowserClient(url!, anonKey!);
 }
