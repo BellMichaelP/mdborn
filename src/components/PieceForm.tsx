@@ -6,9 +6,11 @@ import { useState } from "react";
 import { refreshSite } from "@/app/admin/actions";
 import type { Piece } from "@/lib/pieces";
 import { categories, nonprofits, statuses } from "@/lib/site";
-import { BUCKET, createBrowserSupabase, publicImageUrl } from "@/lib/supabase-browser";
+import { BUCKET, createBrowserSupabase, isVideo, publicImageUrl } from "@/lib/supabase-browser";
 
 const MAX_SIDE = 2000;
+// Supabase's default upload limit per file.
+const MAX_VIDEO_MB = 50;
 
 function slugify(text: string) {
   return text
@@ -57,15 +59,22 @@ export default function PieceForm({ piece }: { piece?: Piece }) {
     setUploading(files.length);
     const added: string[] = [];
     for (const file of Array.from(files)) {
-      const blob = await shrink(file);
-      const ext = blob.type === "image/jpeg" ? "jpg" : file.name.split(".").pop() || "jpg";
+      const video = file.type.startsWith("video/");
+      if (video && file.size > MAX_VIDEO_MB * 1024 * 1024) {
+        setError(`${file.name} is over ${MAX_VIDEO_MB} MB. Send a shorter or smaller copy of the video.`);
+        setUploading((n) => n - 1);
+        continue;
+      }
+      // Videos go up as they are; photos are shrunk first.
+      const blob = video ? file : await shrink(file);
+      const ext = blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() || (video ? "mp4" : "jpg")).toLowerCase();
       const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
         contentType: blob.type || file.type,
         cacheControl: "31536000",
       });
       if (error) {
-        setError(`A photo didn't upload: ${error.message}`);
+        setError(`${video ? "A video" : "A photo"} didn't upload: ${error.message}`);
       } else {
         added.push(path);
       }
@@ -138,14 +147,21 @@ export default function PieceForm({ piece }: { piece?: Piece }) {
   return (
     <form onSubmit={onSave} className="space-y-7 bg-white p-6 md:p-8 rounded shadow-sm ring-1 ring-black/5">
       <section>
-        <p className="label">Photos</p>
-        <p className="text-sm text-ink/60 mb-3">The first photo is the main one shown in the gallery.</p>
+        <p className="label">Photos and videos</p>
+        <p className="text-sm text-ink/60 mb-3">The first one is the main picture shown in the gallery, so keep a photo there.</p>
         {images.length > 0 && (
           <ul className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-4">
             {images.map((path, i) => (
               <li key={path} className="rounded ring-1 ring-black/10 overflow-hidden">
                 <div className="relative aspect-[4/3] bg-cream">
-                  <Image src={publicImageUrl(path)} alt="" fill sizes="240px" className="object-cover" />
+                  {isVideo(path) ? (
+                    <video src={`${publicImageUrl(path)}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <Image src={publicImageUrl(path)} alt="" fill sizes="240px" className="object-cover" />
+                  )}
+                  {isVideo(path) && (
+                    <span className="absolute right-2 top-2 bg-black/70 text-white text-xs px-2 py-1 rounded">Video</span>
+                  )}
                   {i === 0 && (
                     <span className="absolute left-2 top-2 bg-navy text-white text-xs px-2 py-1 rounded">Main photo</span>
                   )}
@@ -166,10 +182,10 @@ export default function PieceForm({ piece }: { piece?: Piece }) {
           </ul>
         )}
         <label className="btn btn-outline text-navy cursor-pointer">
-          {uploading > 0 ? `Uploading ${uploading} photo${uploading === 1 ? "" : "s"}…` : "+ Add Photos"}
+          {uploading > 0 ? `Uploading ${uploading} file${uploading === 1 ? "" : "s"}…` : "+ Add Photos or Videos"}
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             multiple
             className="sr-only"
             disabled={uploading > 0}
